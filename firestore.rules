@@ -1,0 +1,174 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function isSignedInVerified() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isValidRouteId(val) {
+      return val in ['rain', 'summer', 'autumn', 'snow', 'floating_ruins', 'rune_bridge', 'magic_forest'];
+    }
+
+    function isValidCargoType(val) {
+      return val in ['glass', 'timber', 'furniture', 'rope', 'barrel', 'crystal'];
+    }
+
+    function isValidCargoSkin(val) {
+      return val in ['classic', 'gold_plate', 'festive_gift', 'crystal_prism', 'rune_forged', 'royal_mahogany'];
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+          'uid',
+          'unlockedSkins',
+          'equippedSkin',
+          'completedRuns',
+          'bestIntegrity',
+          'totalSyncJumps',
+          'bestScore',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'unlockedSkins',
+          'equippedSkin',
+          'completedRuns',
+          'bestIntegrity',
+          'totalSyncJumps',
+          'bestScore',
+          'updatedAt'
+        ])
+        && data.uid is string
+        && data.uid == request.auth.uid
+        && data.uid == userId
+        && data.unlockedSkins is list
+        && data.unlockedSkins.size() >= 1
+        && data.unlockedSkins.size() <= 6
+        && data.unlockedSkins.hasOnly(['classic', 'gold_plate', 'festive_gift', 'crystal_prism', 'rune_forged', 'royal_mahogany'])
+        && data.unlockedSkins[0] is string
+        && data.equippedSkin is string
+        && isValidCargoSkin(data.equippedSkin)
+        && data.equippedSkin in data.unlockedSkins
+        && data.completedRuns is number
+        && data.completedRuns >= 0
+        && data.completedRuns <= 100000
+        && data.bestIntegrity is number
+        && data.bestIntegrity >= 0
+        && data.bestIntegrity <= 100
+        && data.totalSyncJumps is number
+        && data.totalSyncJumps >= 0
+        && data.totalSyncJumps <= 100000
+        && data.bestScore is number
+        && data.bestScore >= 0
+        && data.bestScore <= 20000
+        && data.updatedAt == request.time;
+    }
+
+    function isValidLeaderboardEntry(data) {
+      return data.keys().hasAll([
+          'authorUid',
+          'playerName',
+          'routeId',
+          'cargoType',
+          'mode',
+          'elapsedSec',
+          'integrityPct',
+          'syncJumps',
+          'compositeScore',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'authorUid',
+          'playerName',
+          'partnerName',
+          'routeId',
+          'cargoType',
+          'mode',
+          'elapsedSec',
+          'integrityPct',
+          'syncJumps',
+          'compositeScore',
+          'dailyDate',
+          'createdAt'
+        ])
+        && data.authorUid is string
+        && data.authorUid == request.auth.uid
+        && data.authorUid.size() <= 128
+        && data.playerName is string
+        && data.playerName.size() >= 1
+        && data.playerName.size() <= 24
+        && (!('partnerName' in data) || (data.partnerName is string && data.partnerName.size() <= 24))
+        && isValidRouteId(data.routeId)
+        && isValidCargoType(data.cargoType)
+        && data.mode in ['coop', 'practice']
+        && data.elapsedSec is number
+        && data.elapsedSec >= 3
+        && data.elapsedSec <= 3600
+        && data.integrityPct is number
+        && data.integrityPct >= 1
+        && data.integrityPct <= 100
+        && data.syncJumps is number
+        && data.syncJumps >= 0
+        && data.syncJumps <= 500
+        && data.compositeScore is number
+        && data.compositeScore >= 0
+        && data.compositeScore <= 10000
+        && (!('dailyDate' in data) || (data.dailyDate is string && data.dailyDate.size() == 10 && data.dailyDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')))
+        && data.createdAt == request.time;
+    }
+
+    // Owner-only Cargo Skin unlocks, equipped skin, and milestone progress
+    match /user_profiles/{userId} {
+      allow get: if isSignedInVerified() && isValidId(userId) && request.auth.uid == userId;
+      allow list: if false;
+      allow create: if isSignedInVerified()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidUserProfile(incoming(), userId);
+      allow update: if isSignedInVerified()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == resource.data.uid
+        && incoming().diff(resource.data).affectedKeys().hasOnly([
+          'unlockedSkins',
+          'equippedSkin',
+          'completedRuns',
+          'bestIntegrity',
+          'totalSyncJumps',
+          'bestScore',
+          'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    // Publicly readable non-PII global leaderboard; strict verified-owner create only
+    match /leaderboard_entries/{entryId} {
+      allow get: if isValidId(entryId);
+      allow list: if resource.data.compositeScore >= 0;
+      allow create: if isSignedInVerified()
+        && isValidId(entryId)
+        && isValidLeaderboardEntry(incoming());
+      allow update: if false;
+      allow delete: if isSignedInVerified() && resource.data.authorUid == request.auth.uid;
+    }
+
+    // Connectivity probe document
+    match /test/connection {
+      allow get: if true;
+    }
+  }
+}

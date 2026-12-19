@@ -1,0 +1,157 @@
+{
+  "entities": {
+    "LeaderboardEntry": {
+      "title": "LeaderboardEntry",
+      "description": "Global leaderboard entry tracking courier speed, cargo load stability, and composite score for a completed route.",
+      "type": "object",
+      "properties": {
+        "authorUid": {
+          "type": "string",
+          "description": "Authenticated Firebase UID of the player who submitted this run.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "playerName": {
+          "type": "string",
+          "description": "Public display name of the courier.",
+          "minLength": 1,
+          "maxLength": 24
+        },
+        "partnerName": {
+          "type": "string",
+          "description": "Optional partner display name for 2-player co-op runs.",
+          "minLength": 0,
+          "maxLength": 24
+        },
+        "routeId": {
+          "type": "string",
+          "description": "Completed route theme ID.",
+          "enum": ["rain", "summer", "autumn", "snow", "floating_ruins", "rune_bridge", "magic_forest"],
+          "maxLength": 32
+        },
+        "cargoType": {
+          "type": "string",
+          "description": "Carried cargo type.",
+          "enum": ["glass", "timber", "furniture"],
+          "maxLength": 24
+        },
+        "mode": {
+          "type": "string",
+          "description": "Game mode (coop or practice).",
+          "enum": ["coop", "practice"],
+          "maxLength": 16
+        },
+        "elapsedSec": {
+          "type": "number",
+          "description": "Completion time in seconds (speed metric)."
+        },
+        "integrityPct": {
+          "type": "number",
+          "description": "Final cargo integrity percentage 0..100 (load stability metric)."
+        },
+        "syncJumps": {
+          "type": "number",
+          "description": "Count of synchronized 2-player jumps."
+        },
+        "compositeScore": {
+          "type": "number",
+          "description": "Combined speed and load stability score."
+        },
+        "dailyDate": {
+          "type": "string",
+          "description": "Optional UTC YYYY-MM-DD key if submitted from the Daily Challenge.",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of submission."
+        }
+      },
+      "required": [
+        "authorUid",
+        "playerName",
+        "routeId",
+        "cargoType",
+        "mode",
+        "elapsedSec",
+        "integrityPct",
+        "syncJumps",
+        "compositeScore",
+        "createdAt"
+      ]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private authenticated player milestone stats, unlocked Cargo Skins, and equipped Cargo Skin preference.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "unlockedSkins": {
+          "type": "array",
+          "description": "List of unlocked CargoSkinId values."
+        },
+        "equippedSkin": {
+          "type": "string",
+          "description": "Currently equipped CargoSkinId.",
+          "enum": ["classic", "gold_plate", "festive_gift", "crystal_prism", "rune_forged", "royal_mahogany"],
+          "maxLength": 32
+        },
+        "completedRuns": {
+          "type": "number",
+          "description": "Total completed deliveries."
+        },
+        "bestIntegrity": {
+          "type": "number",
+          "description": "Best final cargo integrity achieved (0..100)."
+        },
+        "totalSyncJumps": {
+          "type": "number",
+          "description": "Cumulative synchronized jumps performed."
+        },
+        "bestScore": {
+          "type": "number",
+          "description": "Highest composite score achieved."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update."
+        }
+      },
+      "required": [
+        "uid",
+        "unlockedSkins",
+        "equippedSkin",
+        "completedRuns",
+        "bestIntegrity",
+        "totalSyncJumps",
+        "bestScore",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/leaderboard_entries/{entryId}": {
+      "schema": {
+        "$ref": "#/entities/LeaderboardEntry"
+      },
+      "description": "Publicly readable global leaderboard entries; authenticated verified users can create their own score entries."
+    },
+    "/user_profiles/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserProfile"
+      },
+      "description": "Owner-only courier profile storing unlocked Cargo Skins, milestone counters, and equipped skin."
+    }
+  }
+}

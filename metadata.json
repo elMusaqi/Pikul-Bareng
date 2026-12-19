@@ -1,0 +1,10 @@
+{
+  "name": "Pikul Bareng: Rute Kargo",
+  "description": "Game mobile web 3D multiplayer ko-op 2 pemain bergaya cute-chibi dengan avatar foto selfie, fisika muatan berpasangan, dan rute musim hingga fantasi.",
+  "requestFramePermissions": [
+    "camera"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
